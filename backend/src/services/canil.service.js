@@ -242,8 +242,7 @@ export const confirmarEntregaTraslado = (id, user, ip) => prisma.$transaction(as
       where: { id: animal.id },
       data: {
         canilId: null,
-        fechaIngresoCanil: null,
-        nota: `${animal.nota || ''} [Trasladado a ${traslado.destinoNombre} (${traslado.tipo})]`
+        fechaIngresoCanil: null
       }
     });
     await sincronizarEstadoCanil(tx, animal.canilId);
