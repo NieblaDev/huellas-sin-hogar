@@ -1,21 +1,25 @@
 import Button from '../components/ui/Button.jsx';
 import Card from '../components/ui/Card.jsx';
 import Input from '../components/ui/Input.jsx';
+import { AccionesNotificacion, EliminarNotificaciones } from '../components/AccionesNotificacion.jsx';
 import useFormulario from '../hooks/useFormulario.js';
+import useLecturasNotificaciones from '../hooks/useLecturasNotificaciones.js';
 import { reporteSchema } from '../schemas/reporte.schema.js';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Ban,
   BarChart3,
+  Bell,
   Calendar,
   CircleCheck,
   Download,
   FileSpreadsheet,
   FileText,
   Lock,
+  Mail,
   RotateCcw
 } from 'lucide-react';
-import { exportarConsolidado } from '../services/animal.service.js';
+import { exportarConsolidado, listarNotificaciones } from '../services/animal.service.js';
 import { formatearErrorApi } from '../utils/errores';
 
 const CONFIG_INICIAL = {
@@ -28,6 +32,12 @@ const CONFIG_INICIAL = {
   formato: 'CSV'
 };
 
+const esReporteConsolidado = (notificacion) =>
+  notificacion?.metadata?.evento === 'EXPORTACION_REPORTE_CONSOLIDADO' ||
+  /reporte consolidado/i.test(
+    notificacion?.metadata?.recursoExportado || notificacion?.titulo || notificacion?.mensaje || ''
+  );
+
 export default function ReportesConsolidadosPage({ user }) {
   const reporteForm = useFormulario(reporteSchema, CONFIG_INICIAL);
   const configReporte = reporteForm.valores;
@@ -35,8 +45,29 @@ export default function ReportesConsolidadosPage({ user }) {
   const descargandoConsolidado = reporteForm.isSubmitting;
   const [exito, setExito] = useState('');
   const [error, setError] = useState('');
+  const [notificaciones, setNotificaciones] = useState([]);
+  const [notificacionesOpen, setNotificacionesOpen] = useState(false);
 
   const esDireccion = user?.rol === 'DIRECCION';
+  const lecturas = useLecturasNotificaciones(notificaciones.map(n => 'animales:' + n.id));
+  const visibles = notificaciones.filter(n => !lecturas.descartada('animales:' + n.id));
+
+  const fetchNotificaciones = async () => {
+    try {
+      const res = await listarNotificaciones(100);
+      if (res.ok) {
+        const data = await res.json();
+        const soloConsolidados = (data.notificaciones || []).filter(esReporteConsolidado).slice(0, 10);
+        setNotificaciones(soloConsolidados);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    if (esDireccion) fetchNotificaciones();
+  }, [esDireccion]);
 
   const handleExportConsolidado = async (configReporte) => {
     setError('');
@@ -86,6 +117,7 @@ export default function ReportesConsolidadosPage({ user }) {
         ? decodeURIComponent(notifHeader)
         : `Tu reporte consolidado (${configReporte.formato}) se descargó correctamente.`;
       setExito(msgNotif);
+      fetchNotificaciones();
       window.dispatchEvent(
         new CustomEvent('refugio:notificacion', {
           detail: {
@@ -139,6 +171,145 @@ export default function ReportesConsolidadosPage({ user }) {
           </p>
         </div>
 
+        <div className="portal-header-actions">
+          {/* Campanita de notificaciones exclusiva de reportes consolidados */}
+          <div style={{ position: 'relative' }}>
+            <Button
+              type="button"
+              onClick={() => setNotificacionesOpen((v) => !v)}
+              aria-label="Notificaciones de reportes consolidados"
+              aria-expanded={notificacionesOpen}
+              title="Notificaciones de reportes consolidados"
+              style={{
+                position: 'relative',
+                background: notificacionesOpen ? 'var(--portal-primary-soft)' : '#fff',
+                border: `var(--portal-border-emphasis) solid ${notificacionesOpen ? 'var(--portal-primary)' : '#e9eaed'}`,
+                borderRadius: '8px',
+                width: '40px',
+                height: '40px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <Bell size={20} aria-hidden="true" />
+              {lecturas.pendientes > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-6px',
+                    right: '-6px',
+                    minWidth: '18px',
+                    height: '18px',
+                    padding: '0 4px',
+                    borderRadius: '9px',
+                    background: '#b82d44',
+                    color: '#fff',
+                    fontSize: '0.68rem',
+                    fontWeight: '800',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  {lecturas.pendientes}
+                </span>
+              )}
+            </Button>
+
+            {notificacionesOpen && (
+              <>
+                <div
+                  onClick={() => setNotificacionesOpen(false)}
+                  style={{ position: 'fixed', inset: 0, zIndex: 400 }}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '48px',
+                    right: 0,
+                    width: 'min(400px, calc(100vw - 48px))',
+                    background: 'var(--portal-surface)',
+                    border: 'var(--portal-border-emphasis) solid var(--portal-border)',
+                    borderRadius: '14px',
+                    boxShadow: '0 12px 32px rgba(20,24,32,0.14)',
+                    zIndex: 401,
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '14px 16px',
+                      borderBottom: 'var(--portal-border-emphasis) solid #f0f1f3'
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '0.78rem',
+                        fontWeight: '800',
+                        letterSpacing: '0.05em',
+                        textTransform: 'uppercase',
+                        color: '#1f2430',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <Mail size={15} aria-hidden="true" /> Reportes Consolidados
+                    </span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--portal-text-muted)', fontWeight: '600' }}>
+                      Sin leer: {lecturas.pendientes}
+                    </span>
+                  </div>
+
+                  <div style={{ maxHeight: '340px', overflowY: 'auto', padding: '10px' }}>
+                    {visibles.length === 0 ? (
+                      <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--portal-text-muted)', fontSize: '0.84rem' }}>
+                        <Bell size={24} aria-hidden="true" style={{ marginBottom: '6px', opacity: 0.5 }} />
+                        <div>No hay notificaciones de reportes consolidados.</div>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {visibles.map((n) => (
+                          <div
+                            key={n.id}
+                            style={{
+                              padding: '10px 12px',
+                              background: '#e5e8ff',
+                              borderLeft: '4px solid #4550c0',
+                              borderRadius: '8px',
+                              fontSize: '0.8rem'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                              <strong style={{ color: '#1f2430' }}>{n.titulo}</strong>
+                              <span style={{ fontSize: '0.7rem', color: 'var(--portal-text-muted)', whiteSpace: 'nowrap' }}>
+                                {new Date(n.fechaHora).toLocaleDateString('es-CL')}
+                              </span>
+                            </div>
+                            <div style={{ color: '#555e6d', marginTop: '3px', fontSize: '0.78rem' }}>{n.mensaje}</div>
+                            <AccionesNotificacion
+                              titulo={n.titulo}
+                              leida={lecturas.leidas.has('animales:' + n.id)}
+                              marcar={() => lecturas.marcar('animales:' + n.id)}
+                              descartar={() => lecturas.descartar(['animales:' + n.id])}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {visibles.length > 0 && <EliminarNotificaciones onClick={() => lecturas.descartar()} />}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       {exito && (

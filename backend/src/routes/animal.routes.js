@@ -27,8 +27,8 @@ const ROLES_INGRESO_Y_CONSULTA = [
   'VOLUNTARIO_NOVATO'
 ];
 
-// Roles de personal del refugio y Dirección habilitados para exportar Ficha del Animal PDF
-const ROLES_EXPORTAR_PDF = ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES'];
+// Roles de personal del refugio, voluntariado avanzado y Dirección habilitados para exportar Ficha del Animal PDF/CSV
+const ROLES_EXPORTAR_PDF = ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'];
 
 // Bandeja de notificaciones internas para el personal del refugio
 router.get('/notificaciones', authenticateToken, requireRole(...ROLES_INGRESO_Y_CONSULTA), validate(alertasAnimalSchema, 'query'), getNotifications);

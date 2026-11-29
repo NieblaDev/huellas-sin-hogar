@@ -153,7 +153,7 @@ export default function AnimalesPage({ onOpenModal, onEditAnimal, reloadKey }) {
 
   const rolUsuario = currentUser?.rol || 'VOLUNTARIO_NOVATO';
   const esDireccion = rolUsuario === 'DIRECCION';
-  const puedeExportarExpediente = ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES'].includes(rolUsuario);
+  const puedeExportarExpediente = ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'].includes(rolUsuario);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -277,7 +277,7 @@ export default function AnimalesPage({ onOpenModal, onEditAnimal, reloadKey }) {
   const handleExportExpediente = async (animal, formato = 'PDF', e) => {
     if (e) e.stopPropagation();
     if (!puedeExportarExpediente) {
-      avisar('La descarga de fichas está disponible solo para el personal del refugio y la Dirección.', 'error');
+      avisar('La descarga de fichas está disponible para el personal del refugio, voluntariado avanzado y la Dirección.', 'error');
       return;
     }
 
@@ -1041,7 +1041,7 @@ export default function AnimalesPage({ onOpenModal, onEditAnimal, reloadKey }) {
                       </>
                     ) : (
                       <span style={{ fontSize: '0.78rem', color: 'var(--portal-text-muted)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                        <Lock size={12} aria-hidden="true" /> La descarga de fichas está disponible para el personal del refugio y la Dirección.
+                        <Lock size={12} aria-hidden="true" /> La descarga de fichas está disponible para el personal del refugio, voluntariado avanzado y la Dirección.
                       </span>
                     )}
 

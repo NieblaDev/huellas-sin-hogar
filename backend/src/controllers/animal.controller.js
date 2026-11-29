@@ -41,7 +41,7 @@ export const deleteAnimal = asyncHandler(async (req, res) => {
 });
 
 export const getNotifications = asyncHandler(async (req, res) => {
-  const notificaciones = await obtenerNotificacionesPersonal(req.query.limit ?? 15);
+  const notificaciones = await obtenerNotificacionesPersonal(req.query.limit ?? 15, req.user?.rol);
   res.json({ notificaciones });
 });
 
