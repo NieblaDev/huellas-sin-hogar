@@ -67,26 +67,54 @@ export const notificarPersonalRefugio = async ({
   return nuevaNotificacion;
 };
 
+const ROLES_NOTIF_FICHA = ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'];
+
+const puedeVerNotificacion = (notificacion, rolUsuario) => {
+  if (!rolUsuario) return true;
+  const esConsolidado =
+    notificacion?.metadata?.evento === 'EXPORTACION_REPORTE_CONSOLIDADO' ||
+    /reporte consolidado/i.test(notificacion?.metadata?.recursoExportado || notificacion?.titulo || '');
+  if (esConsolidado) return rolUsuario === 'DIRECCION';
+
+  const esDescargaFicha =
+    notificacion?.metadata?.evento === 'EXPORTACION_EXPEDIENTE_ANIMAL' ||
+    notificacion?.tipo === 'EXPORTACION_PDF' ||
+    notificacion?.tipo === 'EXPORTACION_CSV';
+  if (esDescargaFicha) return rolUsuario !== 'VOLUNTARIO_NOVATO';
+
+  return true;
+};
+
 /**
- * Obtiene las notificaciones activas para el personal del refugio,
- * combinando los eventos en memoria con los registros recientes de auditoría
- * para mantener persistencia ante reinicios del servidor.
+ * Obtiene las notificaciones activas filtradas según el rol del usuario:
+ * - Reportes consolidados: solo DIRECCION.
+ * - Descargas de fichas de animales: todos excepto VOLUNTARIO_NOVATO.
+ * - Ingresos de animales: todos los roles habilitados.
  */
-export const obtenerNotificacionesPersonal = async (limit = 15) => {
+export const obtenerNotificacionesPersonal = async (limit = 15, rolUsuario = null) => {
+  const condiciones = [{ entidad: 'Animal', accion: 'CREACION' }];
+
+  if (rolUsuario === 'DIRECCION') {
+    condiciones.push({ entidad: { startsWith: 'Reporte' } });
+  } else if (rolUsuario !== 'VOLUNTARIO_NOVATO') {
+    condiciones.push({
+      AND: [
+        { entidad: { startsWith: 'Reporte' } },
+        { NOT: { entidad: { startsWith: 'Reporte Consolidado' } } }
+      ]
+    });
+  }
+
   try {
     const auditoriasRecientes = await prisma.auditoria.findMany({
-      where: {
-        OR: [
-          { entidad: 'Animal', accion: 'CREACION' },
-          { entidad: { startsWith: 'Reporte' } }
-        ]
-      },
+      where: { OR: condiciones },
       orderBy: { fechaHora: 'desc' },
       take: limit
     });
 
     const desdeAuditoria = auditoriasRecientes.map((aud) => {
       const esReporte = aud.entidad.startsWith('Reporte');
+      const esConsolidado = aud.entidad.startsWith('Reporte Consolidado');
       const info = aud.valorNuevo || {};
 
       if (esReporte) {
@@ -95,7 +123,7 @@ export const obtenerNotificacionesPersonal = async (limit = 15) => {
           tipo: info.tipoReporte === 'CSV' ? 'EXPORTACION_CSV' : 'EXPORTACION_PDF',
           titulo: `Exportación de ${info.tipoReporte || 'Reporte'} realizada`,
           mensaje: limpiarReferenciasInternas(`${aud.usuarioNombre || 'Usuario'} (${etiquetaRolHistorico(info.rolUsuario, info.sexoUsuario) || 'Personal'}) exportó: ${info.recursoExportado || aud.entidad}.`),
-          destinatarios: ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES'],
+          destinatarios: esConsolidado ? ['DIRECCION'] : ROLES_NOTIF_FICHA,
           emitidoPor: {
             id: aud.usuarioId,
             nombre: aud.usuarioNombre || 'Sistema',
@@ -129,14 +157,13 @@ export const obtenerNotificacionesPersonal = async (limit = 15) => {
       };
     });
 
-    // Si hay notificaciones en memoria que aún no están reflejadas o viceversa, unificarlas por cercanía/contenido
     if (desdeAuditoria.length > 0) {
       return desdeAuditoria.slice(0, limit);
     }
 
-    return notificacionesMemoria.slice(0, limit);
+    return notificacionesMemoria.filter((n) => puedeVerNotificacion(n, rolUsuario)).slice(0, limit);
   } catch (error) {
     console.error('Error al consultar notificaciones:', error.message);
-    return notificacionesMemoria.slice(0, limit);
+    return notificacionesMemoria.filter((n) => puedeVerNotificacion(n, rolUsuario)).slice(0, limit);
   }
 };

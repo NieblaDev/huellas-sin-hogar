@@ -773,14 +773,15 @@ export const generarFichaAnimalPDF = async (animalId, user, ip, query = {}) => {
     ip
   });
 
-  // Notificar al personal del refugio sobre la exportación realizada
+  // Notificar al personal autorizado sobre la exportación realizada
   const notificacion = await notificarPersonalRefugio({
     tipo: `EXPORTACION_${formato}`,
     titulo: `Ficha del animal (${formato}) descargada: ${animal.nombre}`,
     mensaje: `${user?.nombre || 'Usuario'} (${etiquetaRolUsuario(user?.rol, user?.sexo) || 'Personal'}) descargó la ficha del animal ${animal.nombre} en formato ${formato}.`,
-    destinatarios: ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES'],
+    destinatarios: ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'],
     usuario: user,
     metadata: {
+      evento: 'EXPORTACION_EXPEDIENTE_ANIMAL',
       tipoReporte: formato,
       recursoExportado,
       animalId: animal.id,
@@ -1111,14 +1112,15 @@ export const generarReporteConsolidadoCSV = async (user, ip, query = {}) => {
     ip
   });
 
-  // Notificar al personal del refugio sobre la exportación realizada
+  // Notificar exclusivamente a Dirección sobre la exportación realizada
   const notificacion = await notificarPersonalRefugio({
     tipo: `EXPORTACION_${formatoSalida}`,
     titulo: `Reporte Consolidado (${formatoSalida}) generado`,
     mensaje: `La Dirección (${user.nombre}) exportó el Reporte Consolidado de Gestión (${sec}) en formato ${formatoSalida}.`,
-    destinatarios: ['DIRECCION', 'PERSONAL_VETERINARIO', 'PERSONAL_ADOPCIONES'],
+    destinatarios: ['DIRECCION'],
     usuario: user,
     metadata: {
+      evento: 'EXPORTACION_REPORTE_CONSOLIDADO',
       tipoReporte: formatoSalida,
       recursoExportado,
       filtrosConfigurados: filtrosAplicados

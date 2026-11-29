@@ -58,7 +58,7 @@ export const PERFILES_USUARIO = [
     etiquetasPorSexo: { FEMENINO: 'Voluntaria avanzada', MASCULINO: 'Voluntario avanzado' },
     descripcion: 'Apoyo operativo con acceso ampliado y tareas críticas.',
     permisos: [
-      'Registrar y editar fichas de animales.',
+      'Registrar, editar y exportar fichas de animales.',
       'Gestionar caniles, traslados internos y tareas de cuidado.',
       'Gestionar inventario general.',
       'Inscribirse en turnos y asumir tareas críticas.'
@@ -66,8 +66,7 @@ export const PERFILES_USUARIO = [
     prohibiciones: [
       'No puede gestionar fármacos ni registrar datos clínicos.',
       'No puede administrar adopciones, perfiles ni auditoría.',
-      'No puede aprobar traslados ni emitir reportes consolidados.',
-      'No puede exportar fichas de animales.'
+      'No puede aprobar traslados ni emitir reportes consolidados.'
     ]
   },
   {
