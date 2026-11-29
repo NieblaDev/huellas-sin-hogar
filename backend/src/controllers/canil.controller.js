@@ -31,6 +31,11 @@ export const gestionarAprobacion = asyncHandler(async (req, res) => {
   });
 });
 
+export const confirmarEntrega = asyncHandler(async (req, res) => {
+  const traslado = await canilService.confirmarEntregaTraslado(Number(req.params.id), req.user, req.ip);
+  res.json({ message: 'Entrega confirmada.', traslado });
+});
+
 export const createCanil = asyncHandler(async (req, res) => {
   const ip = req.ip;
   const canil = await canilService.createCanil(req.body, req.user, ip);

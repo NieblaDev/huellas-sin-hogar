@@ -6,6 +6,7 @@ import {
   asignarCanil,
   solicitarTrasladoExterno,
   gestionarAprobacion,
+  confirmarEntrega,
   getTraslados,
   createCanil,
   actualizarSectorCanil,
@@ -24,6 +25,7 @@ import {
 } from '../schemas/canil.schema.js';
 
 const router = Router();
+const rolesTrasladoExterno = ['DIRECCION', 'PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'];
 
 // Requisito 1: Cualquier miembro del staff autenticado puede ver caniles y asignar/reubicar
 router.get('/', authenticateToken, validate(sinParametrosSchema, 'query'), getCaniles);
@@ -49,7 +51,7 @@ router.post('/asignar', authenticateToken, validate(asignarCanilSchema, 'body'),
 router.post(
   '/traslados',
   authenticateToken,
-  requireRole('DIRECCION', 'PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'),
+  requireRole(...rolesTrasladoExterno),
   validate(trasladoExternoSchema, 'body'),
   solicitarTrasladoExterno
 );
@@ -57,6 +59,7 @@ router.get('/traslados', authenticateToken, validate(listarTrasladosSchema, 'que
 
 // Aprobación de traslado: RESTRICCIÓN ESTRICTA SOLO DIRECCION
 router.put('/traslados/:id/aprobacion', authenticateToken, requireRole('DIRECCION'), validate(idParamSchema, 'params'), validate(gestionAprobacionSchema, 'body'), gestionarAprobacion);
+router.put('/traslados/:id/entrega', authenticateToken, requireRole(...rolesTrasladoExterno), validate(idParamSchema, 'params'), confirmarEntrega);
 
 router.post('/:id/finalizar-cuarentena', authenticateToken, requireRole('DIRECCION','PERSONAL_VETERINARIO'), validate(idParamSchema, 'params'), validate(finalizarCuarentenaSchema), finalizar);
 router.put('/:id', authenticateToken, requireRole('DIRECCION'), validate(idParamSchema, 'params'), validate(actualizarCanilSchema), editar);

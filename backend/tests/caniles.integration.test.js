@@ -41,7 +41,7 @@ const crearCanil = (codigo,capacidad,tipo='Perro',estado='LIBRE') => db.canil.cr
 const crearAnimal = (nombre,especie='Perro') => db.animal.create({data:{nombre,especie,sexo:'Hembra',edad:'2 años'}});
 const asignar = (c,a,extra={}) => pedir('/asignar','POST',{canilId:c.id,animalId:a?.id,...extra});
 
-test('restringe las solicitudes externas por rol y exige aprobación explícita de Dirección', async () => {
+test('restringe los traslados externos por rol y libera el canil solo al confirmar la entrega', async () => {
   const canil = await crearCanil('Patio aprobación', 1);
   const animal = await crearAnimal('Luna aprobación');
   assert.equal((await asignar(canil, animal)).status, 200);
@@ -70,6 +70,8 @@ test('restringe las solicitudes externas por rol y exige aprobación explícita 
   const pendientes = await db.traslado.findMany({ where: { animalId: animal.id, tipo: solicitud.tipo } });
   assert.equal(pendientes.length, 3);
   const ruta = '/traslados/' + pendientes[0].id + '/aprobacion';
+  const entrega = '/traslados/' + pendientes[0].id + '/entrega';
+  assert.equal((await pedir(entrega, 'PUT', undefined, voluntario)).status, 409);
   for (const token of [voluntario, ...Object.values(tokens)]) {
     assert.equal((await pedir(ruta, 'PUT', { aprobar: true }, token)).status, 403);
   }
@@ -77,7 +79,15 @@ test('restringe las solicitudes externas por rol y exige aprobación explícita 
   const aprobacion = await pedir(ruta, 'PUT', { aprobar: true });
   assert.equal(aprobacion.status, 200);
   assert.equal(aprobacion.data.traslado.estado, 'APROBADO');
+  assert.equal((await db.animal.findUnique({ where: { id: animal.id } })).canilId, canil.id);
+  for (const rol of ['VOLUNTARIO_NOVATO', 'PERSONAL_VETERINARIO']) {
+    assert.equal((await pedir(entrega, 'PUT', undefined, tokens[rol])).status, 403);
+  }
+  const confirmacion = await pedir(entrega, 'PUT', undefined, voluntario);
+  assert.equal(confirmacion.status, 200);
+  assert.equal(confirmacion.data.traslado.estado, 'COMPLETADO');
   assert.equal((await db.animal.findUnique({ where: { id: animal.id } })).canilId, null);
+  assert.equal((await pedir(entrega, 'PUT', undefined, voluntario)).status, 409);
 });
 
 test('el grupo separa especies y valida mantenimiento, cupo concurrente y liberación',async () => {

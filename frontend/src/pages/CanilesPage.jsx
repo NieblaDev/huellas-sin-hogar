@@ -13,6 +13,7 @@ import useFormulario from '../hooks/useFormulario.js';
 import { aprobacionTrasladoSchema, crearCanilSchema, trasladoSchema } from '../schemas/canil.schema.js';
 import ErrorCampo from '../components/ui/ErrorCampo.jsx';
 import { usePortalFeedback } from '../context/PortalFeedback.jsx';
+import { confirmarEntregaTraslado } from '../services/canil.service.js';
 import AnimalPhoto from '../components/AnimalPhoto';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -507,7 +508,7 @@ function OcupacionCaniles({ caniles, sectores, cargando }) {
 }
 
 export default function CanilesPage({ user }) {
-  const { avisar } = usePortalFeedback();
+  const { avisar, confirmar } = usePortalFeedback();
   const [caniles, setCaniles] = useState([]);
   const [resumen, setResumen] = useState(null);
   const [animales, setAnimales] = useState([]);
@@ -582,6 +583,7 @@ export default function CanilesPage({ user }) {
   const aprobacionForm = useFormulario(aprobacionTrasladoSchema, { aprobar: true, comentario: '' });
   const [errorAprobacion, setErrorAprobacion] = useState(null);
   const procesandoAprobacion = aprobacionForm.isSubmitting;
+  const [confirmandoEntrega, setConfirmandoEntrega] = useState(false);
 
   // Sectores ya registrados (se derivan de los caniles existentes, por lo que
   // quedan guardados en la base de datos al crear cada canil).
@@ -822,6 +824,30 @@ export default function CanilesPage({ user }) {
     return aprobacionForm.handleSubmit(handleGestionarAprobacion)();
   };
 
+  const registrarEntrega = async () => {
+    setConfirmandoEntrega(true);
+    setErrorAprobacion(null);
+    try {
+      if (!await confirmar({
+        titulo: 'Confirmar entrega',
+        mensaje: 'Confirma que el destino recibió al animal. Al registrar la entrega se liberará su cupo en el canil.',
+        accion: 'Confirmar entrega'
+      })) return;
+
+      const res = await confirmarEntregaTraslado(detalleTraslado.id);
+      const data = await res.json();
+      if (!res.ok) throw new Error(formatearErrorApi(data));
+
+      setDetalleTraslado(null);
+      avisar(data.message);
+      await cargarDatos();
+    } catch (err) {
+      setErrorAprobacion(formatearErrorApi(err));
+    } finally {
+      setConfirmandoEntrega(false);
+    }
+  };
+
   const esDireccion = user?.rol === 'DIRECCION';
   const puedeSolicitarTraslado = esDireccion || ['PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'].includes(user?.rol);
 
@@ -930,6 +956,7 @@ export default function CanilesPage({ user }) {
   const animalesSinCanil = animales.filter(animal => animal.activo !== false &&
     animal.estadoAdopcion !== 'ADOPTADO' && animal.canilId == null && !alojados.has(animal.id));
   const puedeAprobarTraslado = esDireccion && !detalleEsInterno && detalleTraslado?.estado === 'PENDIENTE_APROBACION';
+  const entregaPendiente = !detalleEsInterno && detalleTraslado?.estado === 'APROBADO';
   return (
     <div className={tab === 'mapa' ? 'portal-page-container portal-page-scroll portal-page-scroll-con-filtros' : 'portal-page-container portal-page-scroll'}>
       <div className="portal-header">
@@ -1550,7 +1577,7 @@ export default function CanilesPage({ user }) {
 
       {/* MODAL DETALLE DE TRASLADO */}
       {detalleTraslado && (
-        <Modal onClose={cerrarDetalleTraslado} bloqueado={procesandoAprobacion} aria-labelledby="titulo-detalle-traslado"
+        <Modal onClose={cerrarDetalleTraslado} bloqueado={procesandoAprobacion || confirmandoEntrega} aria-labelledby="titulo-detalle-traslado"
           papel={{ style: {
             background: 'var(--portal-surface)', borderRadius: '18px', padding: '26px', width: '100%', maxWidth: '720px',
             maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 12px 36px rgba(20,24,32,0.2)',
@@ -1739,6 +1766,7 @@ export default function CanilesPage({ user }) {
               )}
             </div>
 
+            {entregaPendiente && <p>Traslado aprobado. Falta confirmar la entrega al destino.</p>}
             {errorAprobacion && (
               <div style={{
                 background: '#ffe4e6', color: '#b82d44', padding: '10px 14px',
@@ -1755,6 +1783,7 @@ export default function CanilesPage({ user }) {
               <Button
                 type="button"
                 onClick={cerrarDetalleTraslado}
+                disabled={confirmandoEntrega}
                 style={{
                   padding: '9px 16px', background: 'transparent', border: 'var(--portal-border-emphasis) solid var(--portal-border)',
                   borderRadius: '8px', cursor: 'pointer', fontWeight: '600'
@@ -1763,6 +1792,11 @@ export default function CanilesPage({ user }) {
                 Cerrar
               </Button>
 
+              {entregaPendiente && puedeSolicitarTraslado && (
+                <Button variante="principal" cargando={confirmandoEntrega} onClick={registrarEntrega}>
+                  Confirmar entrega
+                </Button>
+              )}
               {puedeAprobarTraslado && (
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                   <Button

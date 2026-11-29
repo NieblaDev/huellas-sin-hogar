@@ -200,7 +200,7 @@ export const gestionarAprobacionTraslado = async (trasladoId, { aprobar, comenta
     await tx.$queryRaw`SELECT id FROM traslados WHERE id = ${traslado.id} FOR UPDATE`;
     const actual = await tx.traslado.findUnique({ where: { id: traslado.id } });
     if (actual.estado !== 'PENDIENTE_APROBACION') throw new ErrorDominio(409, 'El traslado ya fue revisado.');
-    const resultado = await tx.traslado.update({
+    return tx.traslado.update({
     where: { id: traslado.id },
     data: {
       estado: nuevoEstado,
@@ -208,21 +208,7 @@ export const gestionarAprobacionTraslado = async (trasladoId, { aprobar, comenta
       fechaAprobacion: new Date(),
       comentarioAprobacion: comentario || null
     }
-  });
-
-    if (aprobar) {
-      await tx.$queryRaw`SELECT id FROM animales WHERE id = ${traslado.animalId} FOR UPDATE`;
-      const animal = await tx.animal.findUnique({ where: { id: traslado.animalId } });
-      if (animal.canilId) {
-        await bloquearCaniles(tx, animal.canilId);
-        await validarSalida(tx, animal.id);
-        await registrarMovimiento(tx, animal, null, user.id, 'Traslado externo aprobado');
-        await tx.animal.update({ where: { id: animal.id }, data: { canilId: null, fechaIngresoCanil: null,
-          nota: `${animal.nota || ''} [Trasladado a ${traslado.destinoNombre} (${traslado.tipo})]` } });
-        await sincronizarEstadoCanil(tx, animal.canilId);
-      }
-    }
-    return resultado;
+    });
   });
 
   await registrarAuditoria({
@@ -237,6 +223,41 @@ export const gestionarAprobacionTraslado = async (trasladoId, { aprobar, comenta
 
   return trasladoActualizado;
 };
+
+export const confirmarEntregaTraslado = (id, user, ip) => prisma.$transaction(async tx => {
+  await tx.$queryRaw`SELECT id FROM traslados WHERE id = ${id} FOR UPDATE`;
+  const traslado = await tx.traslado.findUnique({ where: { id } });
+  if (!traslado) throw new ErrorDominio(404, 'Traslado no encontrado.');
+  if (traslado.tipo === 'INTERNO_CANIL' || traslado.estado !== 'APROBADO' || !traslado.fechaAprobacion) {
+    throw new ErrorDominio(409, 'Solo se puede confirmar la entrega de un traslado externo aprobado.');
+  }
+
+  await tx.$queryRaw`SELECT id FROM animales WHERE id = ${traslado.animalId} FOR UPDATE`;
+  const animal = await tx.animal.findUnique({ where: { id: traslado.animalId } });
+  if (animal.canilId) {
+    await bloquearCaniles(tx, animal.canilId);
+    await validarSalida(tx, animal.id);
+    await registrarMovimiento(tx, animal, null, user.id, 'Entrega de traslado externo confirmada');
+    await tx.animal.update({
+      where: { id: animal.id },
+      data: {
+        canilId: null,
+        fechaIngresoCanil: null,
+        nota: `${animal.nota || ''} [Trasladado a ${traslado.destinoNombre} (${traslado.tipo})]`
+      }
+    });
+    await sincronizarEstadoCanil(tx, animal.canilId);
+  }
+
+  const resultado = await tx.traslado.update({ where: { id }, data: { estado: 'COMPLETADO' } });
+  await registrarAuditoria({
+    entidad: 'Traslado', entidadId: id, accion: 'MODIFICACION',
+    valorAnterior: { estado: 'APROBADO' },
+    valorNuevo: { estado: 'COMPLETADO', entregaConfirmadaPor: user.nombre },
+    usuario: user, ip
+  }, tx);
+  return resultado;
+});
 
 /**
  * Crear un nuevo canil

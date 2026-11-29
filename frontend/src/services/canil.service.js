@@ -11,3 +11,4 @@ export const solicitarTraslado = json => request('/caniles/traslados', { method:
 export const crearCanil = json => request('/caniles', { method: 'POST', json });
 export const eliminarCanil = id => request('/caniles/' + id, { method: 'DELETE' });
 export const resolverTraslado = (id, json) => request('/caniles/traslados/' + id + '/aprobacion', { method: 'PUT', json });
+export const confirmarEntregaTraslado = id => request('/caniles/traslados/' + id + '/entrega', { method: 'PUT' });
