@@ -9,7 +9,7 @@ export const PERFILES_USUARIO = [
     permisos: [
       'Administrar usuarios, perfiles y permisos del equipo.',
       'Acceder a todas las áreas operativas, clínicas y administrativas.',
-      'Aprobar traslados externos y consultar la auditoría.',
+      'Solicitar y aprobar traslados externos, y consultar la auditoría.',
       'Exportar fichas de animales y reportes consolidados.',
       'Administrar la matriz semanal, las inscripciones y las permutas de turnos.'
     ],
@@ -42,6 +42,7 @@ export const PERFILES_USUARIO = [
     descripcion: 'Solicitudes, seguimientos post-adopción y devoluciones.',
     permisos: [
       'Gestionar solicitudes, etapas y seguimientos de adopción.',
+      'Solicitar traslados externos para revisión de Dirección.',
       'Registrar devoluciones y reingresos al refugio.',
       'Consultar y registrar fichas de animales.',
       'Gestionar inventario general y exportar fichas.'
@@ -60,6 +61,7 @@ export const PERFILES_USUARIO = [
     permisos: [
       'Registrar, editar y exportar fichas de animales.',
       'Gestionar caniles, traslados internos y tareas de cuidado.',
+      'Solicitar traslados externos para revisión de Dirección.',
       'Gestionar inventario general.',
       'Inscribirse en turnos y asumir tareas críticas.'
     ],

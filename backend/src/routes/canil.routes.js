@@ -46,7 +46,13 @@ router.delete('/:id', authenticateToken, validate(eliminarCanilSchema, 'params')
 router.post('/asignar', authenticateToken, validate(asignarCanilSchema, 'body'), asignarCanil);
 
 // Solicitud de traslado externo (Hogar Temporal o Protectora Aliada)
-router.post('/traslados', authenticateToken, validate(trasladoExternoSchema, 'body'), solicitarTrasladoExterno);
+router.post(
+  '/traslados',
+  authenticateToken,
+  requireRole('DIRECCION', 'PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'),
+  validate(trasladoExternoSchema, 'body'),
+  solicitarTrasladoExterno
+);
 router.get('/traslados', authenticateToken, validate(listarTrasladosSchema, 'query'), getTraslados);
 
 // Aprobación de traslado: RESTRICCIÓN ESTRICTA SOLO DIRECCION

@@ -41,6 +41,45 @@ const crearCanil = (codigo,capacidad,tipo='Perro',estado='LIBRE') => db.canil.cr
 const crearAnimal = (nombre,especie='Perro') => db.animal.create({data:{nombre,especie,sexo:'Hembra',edad:'2 años'}});
 const asignar = (c,a,extra={}) => pedir('/asignar','POST',{canilId:c.id,animalId:a?.id,...extra});
 
+test('restringe las solicitudes externas por rol y exige aprobación explícita de Dirección', async () => {
+  const canil = await crearCanil('Patio aprobación', 1);
+  const animal = await crearAnimal('Luna aprobación');
+  assert.equal((await asignar(canil, animal)).status, 200);
+
+  const solicitud = {
+    animalId: animal.id, tipo: 'HOGAR_TEMPORAL', motivo: 'Acogida temporal', destinoNombre: 'Casa Refugio'
+  };
+  const roles = ['PERSONAL_ADOPCIONES', 'VOLUNTARIO_NOVATO', 'PERSONAL_VETERINARIO'];
+  const tokens = {};
+  for (const rol of roles) {
+    const usuario = await db.usuario.create({
+      data: { nombre: rol, email: rol + '@example.test', rol, password: 'prueba' }
+    });
+    tokens[rol] = jwt.sign({ id: usuario.id, rol: 'DIRECCION' }, process.env.JWT_SECRET);
+  }
+
+  for (const rol of ['VOLUNTARIO_NOVATO', 'PERSONAL_VETERINARIO']) {
+    assert.equal((await pedir('/traslados', 'POST', solicitud, tokens[rol])).status, 403);
+  }
+  for (const token of [direccion, voluntario, tokens.PERSONAL_ADOPCIONES]) {
+    const respuesta = await pedir('/traslados', 'POST', solicitud, token);
+    assert.equal(respuesta.status, 201);
+    assert.equal(respuesta.data.traslado.estado, 'PENDIENTE_APROBACION');
+  }
+
+  const pendientes = await db.traslado.findMany({ where: { animalId: animal.id, tipo: solicitud.tipo } });
+  assert.equal(pendientes.length, 3);
+  const ruta = '/traslados/' + pendientes[0].id + '/aprobacion';
+  for (const token of [voluntario, ...Object.values(tokens)]) {
+    assert.equal((await pedir(ruta, 'PUT', { aprobar: true }, token)).status, 403);
+  }
+  assert.equal((await db.animal.findUnique({ where: { id: animal.id } })).canilId, canil.id);
+  const aprobacion = await pedir(ruta, 'PUT', { aprobar: true });
+  assert.equal(aprobacion.status, 200);
+  assert.equal(aprobacion.data.traslado.estado, 'APROBADO');
+  assert.equal((await db.animal.findUnique({ where: { id: animal.id } })).canilId, null);
+});
+
 test('el grupo separa especies y valida mantenimiento, cupo concurrente y liberación',async () => {
   const c=await crearCanil('Grupo',2), m=await crearCanil('Taller',1,'Mixto','MANTENIMIENTO');
   const [a,b,d,gato]=await Promise.all([crearAnimal('A'),crearAnimal('B'),crearAnimal('D'),crearAnimal('G','Gato')]);

@@ -319,6 +319,14 @@
   outline-offset: 2px;
 }
 
+.portal-staff .portal-login .MuiOutlinedInput-input:focus-visible {
+  outline: none;
+}
+
+.portal-staff .portal-login .MuiOutlinedInput-input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px var(--portal-surface) inset;
+}
+
 /* Íconos SVG del sistema */
 .portal-staff svg.lucide {
   flex-shrink: 0;

@@ -823,6 +823,7 @@ export default function CanilesPage({ user }) {
   };
 
   const esDireccion = user?.rol === 'DIRECCION';
+  const puedeSolicitarTraslado = esDireccion || ['PERSONAL_ADOPCIONES', 'VOLUNTARIO_AVANZADO'].includes(user?.rol);
 
   const movimientosCaniles = traslados.filter(t => t.tipo === 'INTERNO_CANIL');
   const trasladosExternos = traslados.filter(t => t.tipo !== 'INTERNO_CANIL');
@@ -1120,12 +1121,15 @@ export default function CanilesPage({ user }) {
         >
           <ArrowLeftRight size={15} aria-hidden="true" /> Movimientos de Caniles
         </Button>
-        <Button
-          onClick={() => setTab('solicitar')}
-          className={`portal-subtab-btn ${tab === 'solicitar' ? 'active' : ''}`}
-        >
-          <Send size={15} aria-hidden="true" /> Solicitar Traslado Externo
-        </Button>
+        {puedeSolicitarTraslado && (
+          <Button
+            onClick={() => setTab('solicitar')}
+            className={`portal-subtab-btn ${tab === 'solicitar' ? 'active' : ''}`}
+            aria-pressed={tab === 'solicitar'}
+          >
+            <Send size={15} aria-hidden="true" /> Solicitar Traslado Externo
+          </Button>
+        )}
         <Button
           onClick={() => setTab('traslados-externos')}
           className={`portal-subtab-btn ${tab === 'traslados-externos' ? 'active' : ''}`}
@@ -1414,7 +1418,7 @@ export default function CanilesPage({ user }) {
       )}
 
       {/* TAB SOLICITAR TRASLADO EXTERNO */}
-      {tab === 'solicitar' && (
+      {puedeSolicitarTraslado && tab === 'solicitar' && (
         <div style={{ background: 'var(--portal-surface)', borderRadius: '16px', border: 'var(--portal-border-emphasis) solid var(--portal-border)', padding: '26px', margin: '0 auto' }}>
           <h3 style={{ margin: '0 0 8px', color: '#1f2430' }}>Solicitar Traslado Externo</h3>
           <p style={{ color: 'var(--portal-text-muted)', fontSize: '0.84rem', margin: '0 0 18px' }}>
